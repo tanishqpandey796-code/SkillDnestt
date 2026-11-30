@@ -10,6 +10,7 @@ import {
 
 import logo from "../assets/Skill D Nest.jpeg";
 import api from "../services/api";
+import { isValidPhone, sanitizePhoneInput } from "../utils/validation";
 
 import "./CooperativeLogin.css";
 
@@ -27,6 +28,19 @@ function CooperativeLogin() {
         e.preventDefault();
 
         setError("");
+
+        const trimmedPhone = phone.trim();
+
+        if (!isValidPhone(trimmedPhone)) {
+            setError("Please enter a valid 10-digit phone number.");
+            return;
+        }
+
+        if (!password.trim()) {
+            setError("Please enter your password.");
+            return;
+        }
+
         setLoading(true);
 
         try {
@@ -34,7 +48,7 @@ function CooperativeLogin() {
             const response = await api.post(
                 "/auth/login",
                 {
-                    phone,
+                    phone: trimmedPhone,
                     password
                 }
             );
@@ -194,11 +208,15 @@ function CooperativeLogin() {
 
                             <input
                                 type="tel"
+                                inputMode="numeric"
+                                pattern="[0-9]{10}"
+                                maxLength={10}
                                 value={phone}
-                                onChange={(e) =>
-                                    setPhone(e.target.value)
-                                }
-                                placeholder="Enter registered phone"
+                                onChange={(e) => {
+                                    setError("");
+                                    setPhone(sanitizePhoneInput(e.target.value));
+                                }}
+                                placeholder="Enter 10-digit registered phone"
                                 required
                             />
 

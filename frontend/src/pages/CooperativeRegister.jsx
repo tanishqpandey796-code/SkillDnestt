@@ -20,6 +20,7 @@ import {
 
 import logo from "../assets/Skill D Nest.jpeg";
 import api from "../services/api";
+import { isValidPhone, sanitizePhoneInput } from "../utils/validation";
 
 import "./CooperativeRegister.css";
 
@@ -90,7 +91,7 @@ function CooperativeRegister() {
 
             ...previous,
 
-            [name]: value
+            [name]: name === "phone" ? sanitizePhoneInput(value) : value
 
         }));
 
@@ -370,6 +371,17 @@ function CooperativeRegister() {
 
             setError(
                 "Please fill all required fields."
+            );
+
+            return;
+
+        }
+
+
+        if (!isValidPhone(form.phone)) {
+
+            setError(
+                "Please enter a valid 10-digit phone number."
             );
 
             return;
@@ -951,6 +963,9 @@ function CooperativeRegister() {
 
                                     <input
                                         type="tel"
+                                        inputMode="numeric"
+                                        pattern="[0-9]{10}"
+                                        maxLength={10}
                                         name="phone"
                                         value={
                                             form.phone
@@ -958,7 +973,7 @@ function CooperativeRegister() {
                                         onChange={
                                             handleChange
                                         }
-                                        placeholder="Registered phone number"
+                                        placeholder="10-digit registered phone number"
                                         required
                                     />
 

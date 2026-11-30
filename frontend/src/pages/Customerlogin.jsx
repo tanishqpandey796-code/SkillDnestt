@@ -5,31 +5,75 @@ import {
     ShieldCheck,
     Sparkles,
     UserRound,
-    Home
+    Home,
+    Mail,
+    Phone
 } from "lucide-react";
 
 import logo from "../assets/Skill D Nest.jpeg";
 import api from "../services/api";
+import {
+    isValidEmail,
+    isValidPhone,
+    normalizeEmail,
+    sanitizePhoneInput
+} from "../utils/validation";
 import "./CustomerLogin.css";
 
 function CustomerLogin() {
     const navigate = useNavigate();
 
+    const [loginMethod, setLoginMethod] = useState("email");
     const [identifier, setIdentifier] = useState("");
     const [password, setPassword] = useState("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
+    const handleMethodChange = (method) => {
+        if (method === loginMethod) return;
+        setLoginMethod(method);
+        setIdentifier("");
+        setError("");
+    };
+
+    const handleIdentifierChange = (e) => {
+        setError("");
+        const value = e.target.value;
+        setIdentifier(
+            loginMethod === "phone" ? sanitizePhoneInput(value) : value
+        );
+    };
+
     const handleLogin = async (e) => {
         e.preventDefault();
         setError("");
+
+        const trimmedIdentifier = identifier.trim();
+
+        if (loginMethod === "email" && !isValidEmail(trimmedIdentifier)) {
+            setError("Please enter a valid email address (e.g. name@example.com).");
+            return;
+        }
+
+        if (loginMethod === "phone" && !isValidPhone(trimmedIdentifier)) {
+            setError("Please enter a valid 10-digit phone number.");
+            return;
+        }
+
+        if (!password.trim()) {
+            setError("Please enter your password.");
+            return;
+        }
+
         setLoading(true);
 
         try {
-            const response = await api.post("/auth/login", {
-                identifier,
-                password
-            });
+            const payload =
+                loginMethod === "email"
+                    ? { email: normalizeEmail(trimmedIdentifier), password }
+                    : { phone: trimmedIdentifier, password };
+
+            const response = await api.post("/auth/login", payload);
 
             const { token, user } = response.data;
 
@@ -153,14 +197,47 @@ function CustomerLogin() {
 
                     <form onSubmit={handleLogin}>
 
+                        <div className="login-method-toggle" role="tablist" aria-label="Login method">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={loginMethod === "email"}
+                                className={`method-tab ${loginMethod === "email" ? "active" : ""}`}
+                                onClick={() => handleMethodChange("email")}
+                            >
+                                <Mail size={16} />
+                                Email
+                            </button>
+
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={loginMethod === "phone"}
+                                className={`method-tab ${loginMethod === "phone" ? "active" : ""}`}
+                                onClick={() => handleMethodChange("phone")}
+                            >
+                                <Phone size={16} />
+                                Phone Number
+                            </button>
+                        </div>
+
                         <div className="input-group">
-                            <label>Email or Phone</label>
+                            <label>
+                                {loginMethod === "email" ? "Email Address" : "Phone Number"}
+                            </label>
 
                             <input
-                                type="text"
-                                placeholder="Enter your email or phone"
+                                type={loginMethod === "email" ? "email" : "tel"}
+                                inputMode={loginMethod === "email" ? "email" : "numeric"}
+                                pattern={loginMethod === "phone" ? "[0-9]{10}" : undefined}
+                                maxLength={loginMethod === "phone" ? 10 : undefined}
+                                placeholder={
+                                    loginMethod === "email"
+                                        ? "Enter your email (e.g. name@example.com)"
+                                        : "Enter 10-digit phone number"
+                                }
                                 value={identifier}
-                                onChange={(e) => setIdentifier(e.target.value)}
+                                onChange={handleIdentifierChange}
                                 required
                             />
                         </div>

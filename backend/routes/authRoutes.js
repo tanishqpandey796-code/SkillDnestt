@@ -3,6 +3,11 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
 const User = require("../models/User");
+const {
+    normalizeEmail,
+    isValidEmail,
+    isValidPhone
+} = require("../utils/validation");
 
 const router = express.Router();
 
@@ -20,8 +25,30 @@ router.post("/register", async (req, res) => {
             });
         }
 
+        const trimmedName = typeof name === "string" ? name.trim() : "";
+        const trimmedPhone = typeof phone === "string" ? phone.trim() : "";
+        const normalizedEmail = normalizeEmail(email);
+
+        if (!trimmedName) {
+            return res.status(400).json({
+                message: "Please enter a valid name"
+            });
+        }
+
+        if (!isValidPhone(trimmedPhone)) {
+            return res.status(400).json({
+                message: "Please enter a valid 10-digit phone number"
+            });
+        }
+
+        if (!isValidEmail(normalizedEmail)) {
+            return res.status(400).json({
+                message: "Please enter a valid email address"
+            });
+        }
+
         // Check existing phone
-        const existingPhone = await User.findOne({ phone });
+        const existingPhone = await User.findOne({ phone: trimmedPhone });
 
         if (existingPhone) {
             return res.status(400).json({
@@ -31,7 +58,7 @@ router.post("/register", async (req, res) => {
 
         // Check existing email
         const existingEmail = await User.findOne({
-            email: email.toLowerCase()
+            email: normalizedEmail
         });
 
         if (existingEmail) {
@@ -45,9 +72,9 @@ router.post("/register", async (req, res) => {
 
         // Create user
         const user = await User.create({
-            name,
-            phone,
-            email: email.toLowerCase(),
+            name: trimmedName,
+            phone: trimmedPhone,
+            email: normalizedEmail,
             password: hashedPassword,
             role: role || "Customer"
         });
@@ -79,22 +106,50 @@ router.post("/register", async (req, res) => {
 router.post("/login", async (req, res) => {
     try {
         const { phone, email, identifier, password } = req.body;
-        const loginId = identifier || phone || email;
 
-        // Required fields check
-        if (!loginId || !password) {
+        if (typeof password !== "string" || !password.trim()) {
             return res.status(400).json({
                 message: "Email/Phone and password are required"
             });
         }
 
-        // Find user by phone or email
-        const user = await User.findOne({
-            $or: [
-                { phone: loginId },
-                { email: loginId.toLowerCase() }
-            ]
-        });
+        let query;
+
+        if (typeof email === "string" && email.trim()) {
+            const normalizedEmail = normalizeEmail(email);
+            if (!isValidEmail(normalizedEmail)) {
+                return res.status(400).json({
+                    message: "Please enter a valid email address"
+                });
+            }
+            query = { email: normalizedEmail };
+        } else if (typeof phone === "string" && phone.trim()) {
+            const trimmedPhone = phone.trim();
+            if (!isValidPhone(trimmedPhone)) {
+                return res.status(400).json({
+                    message: "Please enter a valid 10-digit phone number"
+                });
+            }
+            query = { phone: trimmedPhone };
+        } else if (typeof identifier === "string" && identifier.trim()) {
+            const trimmedId = identifier.trim();
+            if (isValidEmail(trimmedId)) {
+                query = { email: normalizeEmail(trimmedId) };
+            } else if (isValidPhone(trimmedId)) {
+                query = { phone: trimmedId };
+            } else {
+                return res.status(400).json({
+                    message: "Please enter a valid email address or 10-digit phone number"
+                });
+            }
+        } else {
+            return res.status(400).json({
+                message: "Email/Phone and password are required"
+            });
+        }
+
+        // Find user using the validated field
+        const user = await User.findOne(query);
 
         if (!user) {
             return res.status(401).json({
@@ -110,7 +165,7 @@ router.post("/login", async (req, res) => {
 
         if (!isPasswordCorrect) {
             return res.status(401).json({
-                message: "Invalid phone or password"
+                message: "Invalid phone/email or password"
             });
         }
 

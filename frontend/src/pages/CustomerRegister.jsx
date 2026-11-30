@@ -10,6 +10,12 @@ import {
 
 import logo from "../assets/Skill D Nest.jpeg";
 import api from "../services/api";
+import {
+    isValidEmail,
+    isValidPhone,
+    normalizeEmail,
+    sanitizePhoneInput
+} from "../utils/validation";
 import "./CustomerRegister.css";
 
 function CustomerRegister() {
@@ -27,9 +33,11 @@ function CustomerRegister() {
     const [error, setError] = useState("");
 
     const handleChange = (e) => {
+        const { name, value } = e.target;
+        setError("");
         setFormData({
             ...formData,
-            [e.target.name]: e.target.value
+            [name]: name === "phone" ? sanitizePhoneInput(value) : value
         });
     };
 
@@ -37,6 +45,21 @@ function CustomerRegister() {
         e.preventDefault();
 
         setError("");
+
+        if (!formData.name.trim()) {
+            setError("Please enter your full name.");
+            return;
+        }
+
+        if (!isValidPhone(formData.phone)) {
+            setError("Please enter a valid 10-digit phone number.");
+            return;
+        }
+
+        if (!isValidEmail(formData.email)) {
+            setError("Please enter a valid email address (e.g. name@example.com).");
+            return;
+        }
 
         // Password match check
         if (formData.password !== formData.confirmPassword) {
@@ -48,9 +71,9 @@ function CustomerRegister() {
             setLoading(true);
 
             const response = await api.post("/auth/register", {
-                name: formData.name,
-                phone: formData.phone,
-                email: formData.email,
+                name: formData.name.trim(),
+                phone: formData.phone.trim(),
+                email: normalizeEmail(formData.email),
                 password: formData.password,
                 role: "Customer"
             });
@@ -208,10 +231,13 @@ function CustomerRegister() {
 
                                 <input
                                     type="tel"
+                                    inputMode="numeric"
+                                    pattern="[0-9]{10}"
+                                    maxLength={10}
                                     name="phone"
                                     value={formData.phone}
                                     onChange={handleChange}
-                                    placeholder="Enter phone number"
+                                    placeholder="Enter 10-digit phone number"
                                     required
                                 />
 

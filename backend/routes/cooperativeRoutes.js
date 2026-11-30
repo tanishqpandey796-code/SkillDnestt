@@ -5,6 +5,7 @@ const bcrypt = require("bcryptjs");
 const Cooperative = require("../models/Cooperative");
 const Worker = require("../models/Worker");
 const User = require("../models/User");
+const { isValidPhone } = require("../utils/validation");
 
 const protect = require("../middleware/authMiddleware");
 const allowRoles = require("../middleware/roleMiddleware");
@@ -51,6 +52,17 @@ router.post("/", async (req, res) => {
         }
 
 
+        const trimmedPhone =
+            typeof phone === "string" ? phone.trim() : "";
+
+        if (!isValidPhone(trimmedPhone)) {
+            return res.status(400).json({
+                message:
+                    "Please enter a valid 10-digit phone number"
+            });
+        }
+
+
         // Check cooperative registration number
 
         const existingCooperative =
@@ -73,7 +85,7 @@ router.post("/", async (req, res) => {
 
         const existingUser =
             await User.findOne({
-                phone
+                phone: trimmedPhone
             });
 
 
@@ -99,7 +111,7 @@ router.post("/", async (req, res) => {
 
             name: contactPerson,
 
-            phone,
+            phone: trimmedPhone,
 
             password: hashedPassword,
 
@@ -121,7 +133,7 @@ router.post("/", async (req, res) => {
 
                 contactPerson,
 
-                phone,
+                phone: trimmedPhone,
 
                 photo: photo || "",
 
