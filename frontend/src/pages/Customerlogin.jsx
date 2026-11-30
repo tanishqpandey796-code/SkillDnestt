@@ -18,7 +18,7 @@ import {
     normalizeEmail,
     sanitizePhoneInput
 } from "../utils/validation";
-import "./CustomerLogin.css";
+import "./Customerlogin.css";
 
 function CustomerLogin() {
     const navigate = useNavigate();
